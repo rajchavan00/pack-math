@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en-IN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pack Math · Raj Chavan</title>
+<style>
+:root{--ink:#39283f;--accent:#ffd88b}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1120px;padding:28px clamp(16px,4vw,54px);background:#f8f7f2;color:var(--ink);font:16px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid #cccac1;padding-bottom:18px;font-size:18px}
+header b:before{content:"";display:inline-block;width:14px;height:14px;border-radius:50%;margin-right:9px;background:var(--ink);box-shadow:4px 2px var(--accent)}
+a{color:inherit;text-underline-offset:4px;font-size:15px}
+h1{font:normal clamp(36px,6vw,64px)/1.08 Georgia,serif;letter-spacing:-.035em;max-width:790px;margin:32px 0 10px}
+h2{font-size:20px;line-height:1.3;margin:0 0 14px}
+p{margin:8px 0 16px}
+main{display:grid;grid-template-columns:5fr 6fr;gap:18px;margin:28px 0}
+section{min-width:0;background:white;border-radius:18px;padding:clamp(16px,2.4vw,30px);border:1px solid #dfded7}
+section+section{background:var(--ink);color:white;border:none}
+label,summary{display:block;font-weight:600;font-size:15px}
+summary{display:list-item;cursor:pointer}
+input,select,textarea,button{width:100%;font:inherit;padding:10px 12px;border-radius:8px;border:1px solid #bac3bf;color:var(--ink);background:#fff;margin:5px 0 14px}
+textarea{font:14px/1.5 monospace;resize:vertical}
+button{width:auto;cursor:pointer;margin:0;font-weight:600}
+button:hover{background:var(--accent)}
+:focus-visible{outline:3px solid #d27229;outline-offset:2px}
+strong{font:normal clamp(32px,4vw,46px)/1.3 Georgia,serif;color:var(--accent)}
+article{border-top:1px solid #ffffff40;padding:14px 0}
+small,footer{font-size:14px}
+footer{padding-bottom:20px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pair>*{min-width:0}
+.pack{display:grid;grid-template-columns:22px 1fr 1fr;gap:10px;align-items:center}
+.pack input{min-width:0;margin:5px 0}
+.pack b{font-size:14px}
+.meter{margin:14px 0 6px;background:#f49487;border-radius:12px;overflow:hidden}
+.meter div{height:14px;background:var(--accent)}
+#result p{color:#f2e7f3}
+#result h2{margin-top:8px}
+@media(max-width:760px){main{grid-template-columns:1fr}h1{margin-top:22px}}
+</style>
+<header><b>Pack Math</b><a href="https://github.com/rajchavan00/pack-math">Code &amp; methods ↗</a></header>
+<h1>How much should you buy?</h1>
+<p>Find the cheapest mix of packs for one product. Try 700 g, then lower the extra allowance to 50 g.</p>
+<main>
+<section>
+<h2>Shopping list</h2>
+<div class="pair">
+<label>Required (g)<input id="target" type="number" min="1" max="50000" value="650"></label>
+<label>Max extra (g)<input id="extra" type="number" min="0" max="50000" value="350"></label>
+</div>
+<h2>Available packs</h2>
+<div class="pack"><span></span><b>Weight (g)</b><b>Price (₹)</b></div>
+<div class="pack option"><b>A</b><input aria-label="Pack A grams" type="number" min="1" max="100000" value="250"><input aria-label="Pack A rupees" type="number" min="0.01" max="1000000" step="0.01" value="42"></div>
+<div class="pack option"><b>B</b><input aria-label="Pack B grams" type="number" min="1" max="100000" value="400"><input aria-label="Pack B rupees" type="number" min="0.01" max="1000000" step="0.01" value="62"></div>
+<div class="pack option"><b>C</b><input aria-label="Pack C grams" type="number" min="1" max="100000" value="1000"><input aria-label="Pack C rupees" type="number" min="0.01" max="1000000" step="0.01" value="149"></div>
+<p><small>Compare the same product in three sizes. Each pack can be bought more than once. All prices include any discounts.</small></p>
+</section>
+<section aria-live="polite" id="result"></section>
+</main>
+<footer><span>Illustrative grocery prices · Runs in this tab</span><button id="reset">Reset example</button></footer>
+<script src="model.js"></script>
+<script>
+const result = document.querySelector("#result");
+const money = paise => (paise / 100).toLocaleString("en-IN", {style:"currency", currency:"INR"});
+function update() {
+  try {
+    const target = document.querySelector("#target").valueAsNumber;
+    const extra = document.querySelector("#extra").valueAsNumber;
+    const packs = Array.from(document.querySelectorAll(".option"), row => {
+      const [weight, price] = row.querySelectorAll("input");
+      if (!/^\d+(\.\d{1,2})?$/.test(price.value)) throw Error("Use prices with up to two decimal places.");
+      return {grams: weight.valueAsNumber, paise: Math.round(price.valueAsNumber * 100)};
+    });
+    const basket = bestBasket(packs, target, extra);
+    result.innerHTML = "<h2>Lowest checkout total</h2>";
+    if (basket) {
+      result.innerHTML += "<strong>" + money(basket.paise) + "</strong>";
+      const items = basket.counts.map((count, i) => count ? count + " × " + packs[i].grams +
+        " g (" + "ABC"[i] + ")" : "").filter(Boolean);
+      result.innerHTML += "<p>" + items.join(" + ") + "</p>";
+      result.innerHTML += '<div class="meter"><div style="width:' + 100*target/basket.grams + '%"></div></div>';
+      result.innerHTML += "<p>" + basket.grams + " g in the basket · " + (basket.grams - target) + " g extra</p>";
+    } else {
+      result.innerHTML += "<p>No combination fits the allowed range. Increase the extra allowance or change a pack size.</p>";
+    }
+    result.innerHTML += "<h2>Buying one size only</h2>";
+    packs.forEach(({grams, paise}, i) => {
+      const count = Math.ceil(target / grams);
+      const total = count * grams;
+      const label = total > target + extra ? "Over limit" : money(count * paise);
+      result.innerHTML += '<article><div class="row"><b>' + "ABC"[i] + " · " + count +
+        " × " + grams + " g</b><span>" + label + "</span></div><small>" +
+        money(paise * 1000 / grams) + "/kg · " + (total - target) + " g extra</small></article>";
+    });
+  } catch (error) {
+    result.textContent = error.message;
+  }
+}
+document.querySelector("main").addEventListener("input", update);
+document.querySelector("#reset").onclick = () => {
+  document.querySelectorAll("input,textarea").forEach(field => field.value = field.defaultValue);
+  document.querySelectorAll("select").forEach(field => field.selectedIndex = 0);
+  update();
+};
+update();
+</script>
+</html>
